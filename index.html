@@ -1,10 +1,165 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-HK">
 <head>
-<title>JARVIS AI</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>J.A.R.V.I.S.</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #02080d;
+      color: #00f0ff;
+      font-family: 'Orbitron', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 100vh;
+      padding: 40px 20px;
+      text-align: center;
+    }
+    h1 { letter-spacing: 0.25em; font-size: 1.6rem; text-shadow: 0 0 12px #00f0ff; }
+    .status { font-size: 0.8rem; opacity: 0.8; margin-top: 8px; letter-spacing: 0.15em; }
+
+    /* 發光核心 Orb */
+    .orb {
+      width: 170px;
+      height: 170px;
+      border-radius: 50%;
+      border: 3px solid #00f0ff;
+      box-shadow: 0 0 25px #00f0ff, inset 0 0 25px #00f0ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      letter-spacing: 0.15em;
+      cursor: pointer;
+      animation: pulse 2.2s infinite ease-in-out;
+      user-select: none;
+    }
+    .orb.listening {
+      border-color: #ff9d00;
+      box-shadow: 0 0 35px #ff9d00, inset 0 0 35px #ff9d00;
+      color: #ff9d00;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+
+    .bottom { width: 100%; max-width: 420px; }
+    #log {
+      min-height: 60px;
+      font-size: 0.85rem;
+      margin-bottom: 14px;
+      color: #b8f7ff;
+      font-family: system-ui, sans-serif;
+    }
+    form { display: flex; gap: 8px; }
+    input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #00f0ff66;
+      background: #06131c;
+      color: #fff;
+      font-size: 0.95rem;
+    }
+    button {
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid #00f0ff;
+      background: #00f0ff22;
+      color: #00f0ff;
+      font-family: 'Orbitron', sans-serif;
+      cursor: pointer;
+    }
+  </style>
 </head>
-<body style="background:black;color:cyan;text-align:center;">
-<h1>J.A.R.V.I.S.</h1>
-<p>System Online</p>
+<body>
+  <div>
+    <h1>J.A.R.V.I.S.</h1>
+    <div class="status" id="status">SYSTEM ONLINE</div>
+  </div>
+
+  <div class="orb" id="orb">TAP TO<br>SPEAK</div>
+
+  <div class="bottom">
+    <div id="log">準備就緒，你可以撳個圈講嘢或者喺下面打字。</div>
+    <form id="cmdForm">
+      <input id="cmdInput" type="text" placeholder="輸入指令，例如：time / status / open youtube" />
+      <button type="submit">SEND</button>
+    </form>
+  </div>
+
+  <script>
+    const orb = document.getElementById('orb');
+    const statusEl = document.getElementById('status');
+    const logEl = document.getElementById('log');
+    const form = document.getElementById('cmdForm');
+    const input = document.getElementById('cmdInput');
+
+    function speak(text) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'en-GB'; // 想聽廣東話可改 'zh-HK'
+      window.speechSynthesis.speak(utter);
+    }
+
+    function handleCommand(raw) {
+      const text = raw.toLowerCase().trim();
+      let reply = `收到指令：「${raw}」。遲啲接駁埋 AI 大腦就可以答到你！`;
+
+      if (text.includes('time') || text.includes('幾點')) {
+        reply = `而家係 ${new Date().toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit' })}。`;
+      } else if (text.includes('status') || text.includes('狀態')) {
+        reply = 'All systems online and operating normally.';
+      } else if (text.includes('youtube')) {
+        reply = '幫你開緊 YouTube。';
+        window.open('https://www.youtube.com', '_blank');
+      }
+
+      logEl.textContent = reply;
+      speak(reply);
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!input.value.trim()) return;
+      handleCommand(input.value);
+      input.value = '';
+    });
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'en-US'; // 想講廣東話可改 'zh-HK'
+      recognition.interimResults = false;
+
+      orb.addEventListener('click', () => {
+        try { recognition.start(); } catch {}
+      });
+
+      recognition.onstart = () => {
+        orb.classList.add('listening');
+        statusEl.textContent = 'LISTENING...';
+      };
+      recognition.onend = () => {
+        orb.classList.remove('listening');
+        statusEl.textContent = 'SYSTEM ONLINE';
+      };
+      recognition.onresult = (e) => {
+        const transcript = e.results[0][0].transcript;
+        logEl.textContent = `你：${transcript}`;
+        handleCommand(transcript);
+      };
+    } else {
+      statusEl.textContent = 'VOICE NOT SUPPORTED';
+    }
+  </script>
 </body>
 </html>
